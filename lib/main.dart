@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:expressions/expressions.dart'; // External package for expression evaluation
+import 'package:expressions/expressions.dart';
 
 void main() {
   runApp(const MyApp());
@@ -31,7 +31,7 @@ class MyApp extends StatelessWidget {
         // tested with just a hot reload.
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
       ),
-      home: const MyHomePage(title: 'Johsua Calculator'), // Replace [Your Name] with your actual name
+      home: const MyHomePage(title: 'Johsua Calculator'), 
     );
   }
 }
@@ -72,6 +72,9 @@ class _MyHomePageState extends State<MyHomePage> {
           if (_expression.isNotEmpty) {
             _calculateResult();
           }
+        } else if (value == 'x²') {
+          // Handle square operation
+          _handleSquare();
         } else {
           // Handle number and operator input
           _handleInput(value);
@@ -84,10 +87,73 @@ class _MyHomePageState extends State<MyHomePage> {
     });
   }
 
+  void _handleSquare() {
+    try {
+      // If we have a result, square the result
+      if (_hasResult) {
+        // Extract the result from the display (after the '=' sign)
+        String resultStr = _display.split(' = ').last;
+        double currentValue = double.parse(resultStr);
+        double squared = currentValue * currentValue;
+        
+        // Format the squared result
+        if (squared == squared.toInt()) {
+          _display = '$resultStr² = ${squared.toInt()}';
+        } else {
+          _display = '$resultStr² = ${squared.toStringAsFixed(8).replaceAll(RegExp(r'([.]*0+)(?!.*\d)'), '')}';
+        }
+        _hasResult = true;
+      } else if (_expression.isNotEmpty) {
+        // If we're building an expression, evaluate what we have so far and square it
+        String evalExpression = _expression
+            .replaceAll('×', '*')
+            .replaceAll('÷', '/')
+            .replaceAll('%', ' % ');
+        
+        Expression exp = Expression.parse(evalExpression);
+        final evaluator = const ExpressionEvaluator();
+        var result = evaluator.eval(exp, {});
+        
+        if (result.isInfinite || result.isNaN) {
+          _display = 'Error';
+          _expression = '';
+        } else {
+          double squared = result * result;
+          
+          // Format the squared result
+          if (squared == squared.toInt()) {
+            _display = '($evalExpression)² = ${squared.toInt()}';
+          } else {
+            _display = '($evalExpression)² = ${squared.toStringAsFixed(8).replaceAll(RegExp(r'([.]*0+)(?!.*\d)'), '')}';
+          }
+          _hasResult = true;
+        }
+      } else {
+        // If display shows a single number, square it
+        double currentValue = double.parse(_display == '0' ? '0' : _display);
+        double squared = currentValue * currentValue;
+        
+        // Format the squared result
+        if (squared == squared.toInt()) {
+          _display = '${currentValue.toInt()}² = ${squared.toInt()}';
+        } else {
+          _display = '${currentValue.toString()}² = ${squared.toStringAsFixed(8).replaceAll(RegExp(r'([.]*0+)(?!.*\d)'), '')}';
+        }
+        _hasResult = true;
+      }
+    } catch (e) {
+      _display = 'Error';
+      _expression = '';
+      _hasResult = false;
+    }
+  }
+
   void _handleInput(String value) {
     if (_hasResult && _isOperator(value)) {
       // Continue with result if operator is pressed after calculation
-      _expression = _display + ' ' + value + ' ';
+      String resultStr = _display.split(' = ').last;
+      _expression = resultStr + ' ' + value + ' ';
+      _display = _expression;
       _hasResult = false;
     } else if (_hasResult) {
       // Start new calculation if number is pressed after result
@@ -116,7 +182,8 @@ class _MyHomePageState extends State<MyHomePage> {
       // Replace display operators with expression-compatible operators
       String evalExpression = _expression
           .replaceAll('×', '*')
-          .replaceAll('÷', '/');
+          .replaceAll('÷', '/')
+          .replaceAll('%', ' % '); // Handle modulo operator
       
       // Create expression context
       final Map<String, dynamic> context = {
@@ -149,7 +216,7 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
   bool _isOperator(String value) {
-    return ['+', '-', '×', '÷'].contains(value);
+    return ['+', '-', '×', '÷', '%'].contains(value);
   }
 
   Widget _buildButton(String text, {Color? color, Color? textColor}) {
@@ -234,13 +301,13 @@ class _MyHomePageState extends State<MyHomePage> {
               padding: const EdgeInsets.all(16.0),
               child: Column(
                 children: [
-                  // Row 1: C and ÷
+                  // Row 1: C, x^2, %,÷
                   Expanded(
                     child: Row(
                       children: [
                         _buildButton('C', color: Colors.red[300], textColor: Colors.white),
-                        Expanded(child: Container()), // Empty space
-                        Expanded(child: Container()), // Empty space
+                        _buildButton('x²', color: Colors.purple[300], textColor: Colors.white),
+                        _buildButton('%', color: Colors.orange[300], textColor: Colors.white),
                         _buildButton('÷', color: Colors.orange[300], textColor: Colors.white),
                       ],
                     ),
